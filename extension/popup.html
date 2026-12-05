@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<title>QR للرابط</title>
+<link rel="stylesheet" href="popup.css">
+<script type="module" src="popup.js"></script>
+</head>
+<body>
+  <div class="url-row">
+    <input id="url" type="text" dir="ltr" spellcheck="false" autocomplete="off" placeholder="https://…" aria-label="الرابط">
+    <button id="restore" type="button" title="الرابط الأصلي" aria-label="الرابط الأصلي" hidden>↺</button>
+  </div>
+  <p id="note" class="note" hidden></p>
+
+  <div id="preview" class="preview" aria-label="معاينة الكود"></div>
+  <p id="density" class="density"></p>
+
+  <div class="settings">
+    <label>الحجم <input id="size" type="number" min="128" max="4096" step="1" dir="ltr"> px</label>
+    <label>الهامش <input id="margin" type="number" min="0" max="10" step="1" dir="ltr"></label>
+  </div>
+  <label class="check"><input id="logo" type="checkbox"> شعار الموقع</label>
+  <p id="logo-note" class="note" hidden></p>
+  <button id="grant" type="button" class="link" hidden>السماح بقراءة أيقونات المواقع</button>
+
+  <div class="actions">
+    <button id="png" type="button">تحميل PNG</button>
+    <button id="svg" type="button">تحميل SVG</button>
+    <button id="copy" type="button">نسخ</button>
+  </div>
+</body>
+</html>

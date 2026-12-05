@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import jsQR from 'jsqr';
-import { cleanUrl, makeQr, density, logoBox, drawQr, renderSvg, fileName, clamp, LIMITS } from '../extension/core.js';
+import { cleanUrl, makeQr, density, logoBox, drawQr, renderSvg, fileName, clamp, LIMITS, fitInSquare, isSafeImageDataUrl } from '../extension/core.js';
 
 // Minimal 2D context that rasterizes fillRect/drawImage into an RGBA buffer.
 function rasterize(qr, opts) {
@@ -151,4 +151,25 @@ test('fileName and clamp', () => {
   assert.equal(clamp('99999', LIMITS.size, 1024), 4096);
   assert.equal(clamp('abc', LIMITS.size, 1024), 1024);
   assert.equal(clamp('-3', LIMITS.margin, 4), 0);
+});
+
+test('fitInSquare keeps the aspect ratio and centers', () => {
+  assert.deepEqual(fitInSquare({ naturalWidth: 200, naturalHeight: 100 }, 10, 50), { x: 10, y: 22.5, w: 50, h: 25 });
+  assert.deepEqual(fitInSquare({ naturalWidth: 50, naturalHeight: 100 }, 0, 40), { x: 10, y: 0, w: 20, h: 40 });
+  assert.deepEqual(fitInSquare({}, 0, 40), { x: 0, y: 0, w: 40, h: 40 });
+});
+
+test('isSafeImageDataUrl only accepts base64 image data URLs', () => {
+  assert.ok(isSafeImageDataUrl('data:image/png;base64,iVBORw0KGgo='));
+  assert.ok(isSafeImageDataUrl('data:image/svg+xml;base64,PHN2Zz4='));
+  assert.ok(!isSafeImageDataUrl('data:image/png;base64,abc" onload="x'));
+  assert.ok(!isSafeImageDataUrl('data:text/html;base64,PGI+'));
+  assert.ok(!isSafeImageDataUrl('https://example.com/logo.png'));
+  assert.ok(!isSafeImageDataUrl(null));
+});
+
+test('uploaded logo goes into the SVG as an <image>', () => {
+  const qr = makeQr('https://my.site/x', true);
+  const svg = renderSvg(qr, { margin: 4, logo: { href: 'data:image/png;base64,AAAA' } });
+  assert.match(svg, /<image [^>]*href="data:image\/png;base64,AAAA"\/>/);
 });

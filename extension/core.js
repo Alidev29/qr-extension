@@ -2,7 +2,8 @@
 import qrcodegen from './lib/qrcodegen.js';
 import { LOGOS } from './logos.js';
 
-export const DEFAULTS = { size: 1024, margin: 4, logo: false };
+// logoSource: 'site' (built-in / favicon) or 'custom' (uploaded in options page).
+export const DEFAULTS = { size: 1024, margin: 4, logo: false, logoSource: 'site' };
 export const LIMITS = { size: [128, 4096], margin: [0, 10] };
 
 export function clamp(value, [min, max], fallback) {
@@ -136,8 +137,24 @@ export function drawQr(ctx, qr, { px, margin, logoImage = null }) {
     const b = edge(box.start + margin + box.side - 1);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
-    ctx.drawImage(logoImage, a, a, b - a, b - a);
+    const { x, y, w, h } = fitInSquare(logoImage, a, b - a);
+    ctx.drawImage(logoImage, x, y, w, h);
   }
+}
+
+// Fit an image inside a square without stretching, centered.
+export function fitInSquare(img, at, side) {
+  const iw = img.naturalWidth || img.width || 1;
+  const ih = img.naturalHeight || img.height || 1;
+  const r = Math.min(side / iw, side / ih);
+  const w = iw * r, h = ih * r;
+  return { x: at + (side - w) / 2, y: at + (side - h) / 2, w, h };
+}
+
+// Uploaded logos are stored as data URLs; only accept image data URLs so the
+// value is always safe to put in an SVG href attribute.
+export function isSafeImageDataUrl(value) {
+  return typeof value === 'string' && /^data:image\/(png|jpeg|webp|gif|svg\+xml);base64,[A-Za-z0-9+/=]+$/.test(value);
 }
 
 export function fileName(text, ext) {

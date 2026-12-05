@@ -20,7 +20,13 @@
     <label>الحجم <input id="size" type="number" min="128" max="4096" step="1" dir="ltr"> px</label>
     <label>الهامش <input id="margin" type="number" min="0" max="10" step="1" dir="ltr"></label>
   </div>
-  <label class="check"><input id="logo" type="checkbox"> شعار الموقع</label>
+  <label class="check"><input id="logo" type="checkbox"> شعار في المنتصف</label>
+  <div id="logo-options" class="logo-options" hidden>
+    <label><input type="radio" name="logo-src" value="site"> شعار الموقع</label>
+    <label><input type="radio" name="logo-src" value="custom"> شعاري</label>
+    <img id="custom-thumb" class="thumb" alt="" hidden>
+    <button id="upload" type="button" class="link">رفع صورة…</button>
+  </div>
   <p id="logo-note" class="note" hidden></p>
   <button id="grant" type="button" class="link" hidden>السماح بقراءة أيقونات المواقع</button>
 

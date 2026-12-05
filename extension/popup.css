@@ -44,6 +44,11 @@ input, button { font: inherit; color: inherit; }
 #margin { width: 44px; }
 .check { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; cursor: pointer; }
 
+.logo-options { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; margin: 4px 22px 0 0; }
+.logo-options label { display: flex; align-items: center; gap: 4px; cursor: pointer; }
+.logo-options .link { margin: 0; }
+.thumb { width: 20px; height: 20px; object-fit: contain; border: 1px solid #ddd; border-radius: 3px; background: #fff; }
+
 .note { margin: 4px 0 0; font-size: 12px; color: #666; }
 
 .actions { display: flex; gap: 6px; margin-top: 12px; }

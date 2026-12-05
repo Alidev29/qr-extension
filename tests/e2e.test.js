@@ -153,6 +153,72 @@ test('chrome:// pages show a note and allow typing a link', async () => {
   await page.close();
 });
 
+function writeFixtures() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'qr-logo-'));
+  // Wide (2:1) PNG with a transparent background and a dark red bar.
+  const png = new PNG({ width: 400, height: 200 });
+  for (let y = 0; y < 200; y++) for (let x = 0; x < 400; x++) {
+    const i = (y * 400 + x) * 4;
+    const inside = y > 40 && y < 160;
+    png.data[i] = 150; png.data[i + 1] = 0; png.data[i + 2] = 0; png.data[i + 3] = inside ? 255 : 0;
+  }
+  const pngPath = path.join(dir, 'brand.png');
+  fs.writeFileSync(pngPath, PNG.sync.write(png));
+  const svgPath = path.join(dir, 'brand.svg');
+  fs.writeFileSync(svgPath, '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><circle cx="5" cy="5" r="5" fill="#0a58ca"/></svg>');
+  const badPath = path.join(dir, 'not-image.png');
+  fs.writeFileSync(badPath, 'hello');
+  return { pngPath, svgPath, badPath };
+}
+
+test('custom logo: upload in options page, used in popup, exports decode', async () => {
+  const { pngPath, svgPath, badPath } = writeFixtures();
+  const opts = await context.newPage();
+  await opts.goto(`chrome-extension://${extId}/options.html`);
+
+  await opts.setInputFiles('#file', badPath);
+  await opts.waitForSelector('#status.error');
+
+  await opts.setInputFiles('#file', pngPath);
+  await opts.waitForSelector('#status.ok');
+  assert.equal(await opts.isVisible('#logo img'), true);
+
+  const url = 'https://my-own-site.com/launch';
+  let page = await openPopup(url);
+  assert.equal(await page.isChecked('#logo'), true);
+  assert.equal(await page.isChecked('input[name="logo-src"][value="custom"]'), true);
+  assert.equal(await page.isVisible('#custom-thumb'), true);
+  assert.equal(await page.locator('#preview image').count(), 1);
+  const png = await downloadVia(page, '#png');
+  assert.equal(decodePng(png.buf).text, url);
+  await page.close();
+
+  // SVG logo stays vector inside the exported SVG.
+  await opts.setInputFiles('#file', svgPath);
+  await opts.waitForSelector('#status.ok');
+  page = await openPopup(url);
+  const svg = await downloadVia(page, '#svg');
+  const markup = svg.buf.toString('utf8');
+  assert.match(markup, /href="data:image\/svg\+xml;base64,/);
+  const view = await context.newPage();
+  await view.setViewportSize({ width: 600, height: 600 });
+  await view.setContent(`<style>*{margin:0}svg{display:block;width:600px;height:600px}</style>${markup}`);
+  assert.equal(decodePng(await view.screenshot()).text, url);
+  await view.close();
+
+  // Popup updates live when the logo is removed.
+  await opts.click('#remove');
+  await page.waitForFunction(() => document.querySelector('input[name="logo-src"][value="site"]').checked);
+  assert.equal(await page.locator('#preview image').count(), 0);
+  await page.close();
+
+  page = await openPopup(url);
+  assert.equal(await page.isChecked('input[name="logo-src"][value="site"]'), true);
+  await page.uncheck('#logo');
+  await page.close();
+  await opts.close();
+});
+
 test('no network requests were made', () => {
   assert.deepEqual(external, []);
 });

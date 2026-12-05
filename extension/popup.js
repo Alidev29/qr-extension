@@ -1,4 +1,4 @@
-import { DEFAULTS, LIMITS, clamp, cleanUrl, makeQr, density, renderSvg, drawQr, fileName } from './core.js';
+import { DEFAULTS, LIMITS, clamp, cleanUrl, makeQr, density, renderSvg, drawQr, fileName, isSafeImageDataUrl } from './core.js';
 import { builtinLogoFor, logoSvgDocument } from './logos.js';
 
 const $ = (id) => document.getElementById(id);
@@ -7,6 +7,8 @@ const ui = {
   preview: $('preview'), density: $('density'),
   size: $('size'), margin: $('margin'), logo: $('logo'),
   logoNote: $('logo-note'), grant: $('grant'),
+  logoOptions: $('logo-options'), thumb: $('custom-thumb'), upload: $('upload'),
+  logoSources: document.querySelectorAll('input[name="logo-src"]'),
   png: $('png'), svg: $('svg'), copy: $('copy'),
 };
 
@@ -15,6 +17,7 @@ let original = '';           // the tab's URL as opened
 let hasFaviconPermission = false;
 const favicons = new Map();  // pageUrl -> data URL | null (null = failed)
 let current = null;          // { qr, logo, text } of the visible code
+let customLogo = null;       // uploaded logo (data URL) from the options page
 
 const isWebUrl = (text) => /^https?:\/\//i.test(text);
 const hostOf = (text) => { try { return new URL(text).hostname; } catch { return ''; } };
@@ -59,9 +62,25 @@ async function loadFavicon(pageUrl) {
 }
 
 // Returns the logo descriptor for renderSvg (or null) and updates the logo note.
+function syncLogoUi() {
+  ui.logoOptions.hidden = !settings.logo;
+  for (const r of ui.logoSources) r.checked = r.value === settings.logoSource;
+  const custom = settings.logoSource === 'custom';
+  ui.thumb.hidden = !(custom && customLogo);
+  if (customLogo) ui.thumb.src = customLogo;
+  ui.upload.hidden = !custom;
+  ui.upload.textContent = customLogo ? 'تغيير' : 'رفع صورة…';
+}
+
 function resolveLogo(text) {
   ui.grant.hidden = true;
+  syncLogoUi();
   if (!settings.logo) { show(ui.logoNote, ''); return null; }
+
+  if (settings.logoSource === 'custom') {
+    show(ui.logoNote, customLogo ? '' : 'لم ترفع شعاراً بعد.');
+    return customLogo ? { href: customLogo } : null;
+  }
 
   const builtin = builtinLogoFor(text);
   if (builtin) { show(ui.logoNote, ''); return { builtin }; }
@@ -201,7 +220,7 @@ ui.logo.addEventListener('change', () => {
   settings = { ...settings, logo: ui.logo.checked };
   saveSettings();
   const text = ui.url.value.trim();
-  if (settings.logo && !hasFaviconPermission && isWebUrl(text) && !builtinLogoFor(text)) {
+  if (settings.logo && settings.logoSource === 'site' && !hasFaviconPermission && isWebUrl(text) && !builtinLogoFor(text)) {
     requestFaviconPermission();
   }
   render();
@@ -209,19 +228,48 @@ ui.logo.addEventListener('change', () => {
 
 ui.grant.addEventListener('click', requestFaviconPermission);
 
+// The file picker lives in the options page: a popup closes when a native
+// file dialog takes focus on some systems, losing the chosen file.
+const openUploadPage = () => chrome.runtime.openOptionsPage();
+ui.upload.addEventListener('click', openUploadPage);
+
+for (const radio of ui.logoSources) {
+  radio.addEventListener('change', () => {
+    settings = { ...settings, logoSource: radio.value };
+    saveSettings();
+    if (radio.value === 'custom' && !customLogo) { openUploadPage(); return; }
+    render();
+  });
+}
+
+// Follow changes made in the options page while the popup is open.
+chrome.storage.onChanged.addListener((changes, area) => {
+  if (area !== 'local') return;
+  if ('customLogo' in changes) {
+    const value = changes.customLogo.newValue;
+    customLogo = isSafeImageDataUrl(value) ? value : null;
+  }
+  if ('logoSource' in changes) settings = { ...settings, logoSource: changes.logoSource.newValue === 'custom' ? 'custom' : 'site' };
+  if ('logo' in changes) settings = { ...settings, logo: Boolean(changes.logo.newValue) };
+  ui.logo.checked = settings.logo;
+  render();
+});
+
 // --- start ----------------------------------------------------------------
 
 async function init() {
   const [[tab], stored, permitted] = await Promise.all([
     chrome.tabs.query({ active: true, currentWindow: true }),
-    chrome.storage.local.get(DEFAULTS),
+    chrome.storage.local.get({ ...DEFAULTS, customLogo: null }),
     chrome.permissions.contains({ permissions: ['favicon'] }),
   ]);
   settings = {
     size: clamp(stored.size, LIMITS.size, DEFAULTS.size),
     margin: clamp(stored.margin, LIMITS.margin, DEFAULTS.margin),
     logo: Boolean(stored.logo),
+    logoSource: stored.logoSource === 'custom' ? 'custom' : 'site',
   };
+  customLogo = isSafeImageDataUrl(stored.customLogo) ? stored.customLogo : null;
   hasFaviconPermission = permitted;
 
   ui.size.value = settings.size;

@@ -2,11 +2,13 @@
   "name": "qr-extension-dev",
   "private": true,
   "type": "module",
+  "license": "MIT",
   "description": "Dev-only: tests and tools. The extension itself (extension/) has no dependencies.",
   "scripts": {
     "test": "node --test tests/core.test.js",
     "icons": "NODE_PATH=$(npm root -g) node tools/make-icons.mjs",
-    "test:e2e": "NODE_PATH=$(npm root -g) node --test --test-concurrency=1 tests/e2e.test.js"
+    "test:e2e": "NODE_PATH=$(npm root -g) node --test --test-concurrency=1 tests/e2e.test.js",
+    "screenshot": "NODE_PATH=$(npm root -g) node tools/make-screenshot.mjs"
   },
   "devDependencies": {
     "jsqr": "^1.4.0",

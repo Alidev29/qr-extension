@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "QR للرابط",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "يحوّل رابط الصفحة المفتوحة إلى QR كود واضح بمربعات كبيرة، للتحميل PNG أو SVG. بدون إنترنت وبدون عمل في الخلفية.",
   "action": {
     "default_title": "QR للرابط",

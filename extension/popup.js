@@ -1,11 +1,11 @@
-import { DEFAULTS, LIMITS, clamp, cleanUrl, makeQr, density, renderSvg, drawQr, fileName, isSafeImageDataUrl } from './core.js';
+import { DEFAULTS, LIMITS, SIZES, snapSize, clamp, cleanUrl, makeQr, density, renderSvg, drawQr, fileName, isSafeImageDataUrl } from './core.js';
 import { builtinLogoFor, logoSvgDocument } from './logos.js';
 
 const $ = (id) => document.getElementById(id);
 const ui = {
-  url: $('url'), restore: $('restore'), note: $('note'),
+  url: $('url'), restore: $('restore'), full: $('full'), note: $('note'),
   preview: $('preview'), density: $('density'),
-  size: $('size'), margin: $('margin'), logo: $('logo'),
+  sizes: $('sizes'), sizeHint: $('size-hint'), margin: $('margin'), logo: $('logo'),
   logoNote: $('logo-note'), grant: $('grant'),
   logoOptions: $('logo-options'), thumb: $('custom-thumb'), upload: $('upload'),
   logoSources: document.querySelectorAll('input[name="logo-src"]'),
@@ -14,6 +14,8 @@ const ui = {
 
 let settings = { ...DEFAULTS };
 let original = '';           // the tab's URL as opened
+let shortened = '';          // cleanUrl(original)
+let useFull = false;         // user chose the full (unshortened) link
 let hasFaviconPermission = false;
 const favicons = new Map();  // pageUrl -> data URL | null (null = failed)
 let current = null;          // { qr, logo, text } of the visible code
@@ -27,15 +29,42 @@ function show(el, text) { el.textContent = text || ''; el.hidden = !text; }
 function saveSettings() { chrome.storage.local.set(settings); }
 
 function readNumberInputs(commit) {
-  const size = clamp(ui.size.value, LIMITS.size, settings.size);
   const margin = clamp(ui.margin.value, LIMITS.margin, settings.margin);
-  const changed = size !== settings.size || margin !== settings.margin;
-  settings = { ...settings, size, margin };
-  if (commit) {
-    ui.size.value = size;
-    ui.margin.value = margin;
-  }
+  const changed = margin !== settings.margin;
+  settings = { ...settings, margin };
+  if (commit) ui.margin.value = margin;
   if (changed) saveSettings();
+}
+
+// --- size choices -----------------------------------------------------------
+
+function syncSizes() {
+  for (const b of ui.sizes.children) b.setAttribute('aria-checked', String(Number(b.dataset.size) === settings.size));
+  ui.sizeHint.textContent = `${settings.size} بكسل · ${SIZES.find((s) => s.px === settings.size).hint}`;
+}
+
+for (const { px } of SIZES) {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.setAttribute('role', 'radio');
+  b.dataset.size = px;
+  b.textContent = px;
+  b.addEventListener('click', () => {
+    settings = { ...settings, size: px };
+    saveSettings();
+    syncSizes();
+  });
+  ui.sizes.append(b);
+}
+
+// --- link: shortened / full -------------------------------------------------
+
+const baseUrl = () => (useFull ? original : shortened);
+
+function syncLinkButtons(text) {
+  ui.full.hidden = !original || shortened === original;
+  ui.full.textContent = useFull ? 'استخدم الرابط المختصر' : 'استخدم الرابط الكامل';
+  ui.restore.hidden = !original || text === baseUrl();
 }
 
 // --- logo -----------------------------------------------------------------
@@ -128,7 +157,7 @@ function showMessage(text, isError) {
 
 function render() {
   const text = ui.url.value.trim();
-  ui.restore.hidden = !original || text === original;
+  syncLinkButtons(text);
 
   const logo = resolveLogo(text);
   if (!text) { showMessage('اكتب رابطاً'); return; }
@@ -209,12 +238,11 @@ ui.copy.addEventListener('click', async () => {
 // --- inputs ---------------------------------------------------------------
 
 ui.url.addEventListener('input', render);
-ui.restore.addEventListener('click', () => { ui.url.value = original; render(); });
+ui.restore.addEventListener('click', () => { ui.url.value = baseUrl(); render(); });
+ui.full.addEventListener('click', () => { useFull = !useFull; ui.url.value = baseUrl(); render(); });
 
-for (const input of [ui.size, ui.margin]) {
-  input.addEventListener('input', () => { readNumberInputs(false); render(); });
-  input.addEventListener('change', () => { readNumberInputs(true); render(); });
-}
+ui.margin.addEventListener('input', () => { readNumberInputs(false); render(); });
+ui.margin.addEventListener('change', () => { readNumberInputs(true); render(); });
 
 ui.logo.addEventListener('change', () => {
   settings = { ...settings, logo: ui.logo.checked };
@@ -264,7 +292,7 @@ async function init() {
     chrome.permissions.contains({ permissions: ['favicon'] }),
   ]);
   settings = {
-    size: clamp(stored.size, LIMITS.size, DEFAULTS.size),
+    size: snapSize(stored.size),
     margin: clamp(stored.margin, LIMITS.margin, DEFAULTS.margin),
     logo: Boolean(stored.logo),
     logoSource: stored.logoSource === 'custom' ? 'custom' : 'site',
@@ -272,13 +300,14 @@ async function init() {
   customLogo = isSafeImageDataUrl(stored.customLogo) ? stored.customLogo : null;
   hasFaviconPermission = permitted;
 
-  ui.size.value = settings.size;
+  syncSizes();
   ui.margin.value = settings.margin;
   ui.logo.checked = settings.logo;
 
   if (tab?.url && isWebUrl(tab.url)) {
     original = tab.url;
-    ui.url.value = cleanUrl(original);
+    shortened = cleanUrl(original);
+    ui.url.value = shortened;
   } else {
     show(ui.note, 'هذه الصفحة لا رابط عاماً لها — اكتب رابطاً بنفسك.');
   }

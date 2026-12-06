@@ -1,3 +1,4 @@
+[hidden] { display: none !important; }
 * { box-sizing: border-box; }
 body {
   width: 280px;
@@ -17,7 +18,7 @@ input, button { font: inherit; color: inherit; }
   border: 1px solid #ccc;
   border-radius: 6px;
 }
-#url:focus, .settings input:focus { outline: 2px solid #1a73e8; outline-offset: -1px; }
+#url:focus { outline: 2px solid #1a73e8; outline-offset: -1px; }
 
 .preview {
   width: 200px;
@@ -34,14 +35,38 @@ input, button { font: inherit; color: inherit; }
 .density.good { color: #6d6d00; }
 .density.dense, .density.error { color: #c62828; }
 
-.settings { display: flex; justify-content: space-between; gap: 8px; }
-.settings input {
-  width: 64px;
-  padding: 3px 4px;
-  border: 1px solid #ccc;
-  border-radius: 4px;
+.row { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.label { width: 44px; flex: none; }
+#margin { width: 52px; padding: 3px 4px; border: 1px solid #ccc; border-radius: 4px; }
+#margin:focus { outline: 2px solid #1a73e8; outline-offset: -1px; }
+
+.segmented { flex: 1; display: flex; border: 1px solid #ccc; border-radius: 6px; overflow: hidden; }
+.segmented button {
+  flex: 1;
+  padding: 5px 0;
+  border: 0;
+  border-left: 1px solid #ccc;
+  background: #fff;
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
 }
-#margin { width: 44px; }
+.segmented button:first-child { border-left: 0; }
+.segmented button:hover { background: #f0f0f0; }
+.segmented button[aria-checked="true"] { background: #1a1a1a; color: #fff; }
+.segmented button:focus-visible { outline: 2px solid #1a73e8; outline-offset: -2px; }
+.hint { margin: 3px 52px 0 0; font-size: 12px; color: #666; }
+
+.wide {
+  width: 100%;
+  margin-top: 6px;
+  padding: 6px;
+  border: 1px dashed #bbb;
+  border-radius: 6px;
+  background: #fafafa;
+  color: #333;
+  cursor: pointer;
+}
+.wide:hover { background: #f0f0f0; }
 .check { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; cursor: pointer; }
 
 .logo-options { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; margin: 4px 22px 0 0; }

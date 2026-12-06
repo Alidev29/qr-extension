@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import jsQR from 'jsqr';
-import { cleanUrl, makeQr, density, logoBox, drawQr, renderSvg, fileName, clamp, LIMITS, fitInSquare, isSafeImageDataUrl } from '../extension/core.js';
+import { cleanUrl, makeQr, density, logoBox, drawQr, renderSvg, fileName, clamp, LIMITS, snapSize, fitInSquare, isSafeImageDataUrl } from '../extension/core.js';
 
 // Minimal 2D context that rasterizes fillRect/drawImage into an RGBA buffer.
 function rasterize(qr, opts) {
@@ -148,8 +148,8 @@ test('renderSvg embeds the built-in logo as vectors', () => {
 test('fileName and clamp', () => {
   assert.equal(fileName('https://www.github.com/a/b', 'png'), 'qr-github.com.png');
   assert.equal(fileName('not a url', 'svg'), 'qr-link.svg');
-  assert.equal(clamp('99999', LIMITS.size, 1024), 4096);
-  assert.equal(clamp('abc', LIMITS.size, 1024), 1024);
+  assert.equal(clamp('99', LIMITS.margin, 4), 10);
+  assert.equal(clamp('abc', LIMITS.margin, 4), 4);
   assert.equal(clamp('-3', LIMITS.margin, 4), 0);
 });
 
@@ -172,4 +172,15 @@ test('uploaded logo goes into the SVG as an <image>', () => {
   const qr = makeQr('https://my.site/x', true);
   const svg = renderSvg(qr, { margin: 4, logo: { href: 'data:image/png;base64,AAAA' } });
   assert.match(svg, /<image [^>]*href="data:image\/png;base64,AAAA"\/>/);
+});
+
+test('snapSize maps any old number to the nearest offered size', () => {
+  assert.equal(snapSize(1024), 1024);
+  assert.equal(snapSize(700), 512);
+  assert.equal(snapSize(777), 1024);
+  assert.equal(snapSize(800), 1024);
+  assert.equal(snapSize(128), 512);
+  assert.equal(snapSize(99999), 4096);
+  assert.equal(snapSize(undefined), 1024);
+  assert.equal(snapSize('abc'), 1024);
 });

@@ -60,30 +60,52 @@ test('YouTube tab: shortened link, PNG download decodes at chosen size', async (
   const page = await openPopup('https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=42s&si=abc');
   assert.equal(await page.inputValue('#url'), 'https://youtu.be/dQw4w9WgXcQ');
   assert.equal(await page.textContent('#density'), 'كثافة ممتازة · 25×25');
-  assert.equal(await page.isHidden('#restore'), false);
+  assert.equal(await page.isHidden('#restore'), true);   // only after a manual edit
+  assert.equal(await page.isVisible('#full'), true);     // link was shortened
+  assert.equal(await page.textContent('#size-hint'), '1024 بكسل · للتصاميم الرقمية');
+  assert.equal(await page.isHidden('#logo-options'), true); // logo off -> no source choices
 
-  await page.fill('#size', '777');
-  await page.dispatchEvent('#size', 'change');
+  await page.click('[data-size="512"]');
+  assert.equal(await page.getAttribute('[data-size="512"]', 'aria-checked'), 'true');
   const { name, buf } = await downloadVia(page, '#png');
   assert.equal(name, 'qr-youtu.be.png');
   const { text, width } = decodePng(buf);
-  assert.equal(width, 777);
+  assert.equal(width, 512);
   assert.equal(text, 'https://youtu.be/dQw4w9WgXcQ');
   await page.close();
 });
 
-test('restore button brings back the original URL', async () => {
+test('full-link button toggles; ↺ only undoes manual edits', async () => {
   const page = await openPopup('https://github.com/user/project#readme');
   assert.equal(await page.inputValue('#url'), 'https://github.com/user/project');
+  assert.equal(await page.textContent('#full'), 'استخدم الرابط الكامل');
+
+  await page.click('#full');
+  assert.equal(await page.inputValue('#url'), 'https://github.com/user/project#readme');
+  assert.equal(await page.textContent('#full'), 'استخدم الرابط المختصر');
+  assert.equal(await page.isHidden('#restore'), true);
+
+  // A mistaken edit: ↺ brings back the link of the current mode (full).
+  await page.fill('#url', 'https://github.com/user/proj');
+  assert.equal(await page.isVisible('#restore'), true);
   await page.click('#restore');
   assert.equal(await page.inputValue('#url'), 'https://github.com/user/project#readme');
   assert.equal(await page.isHidden('#restore'), true);
+
+  await page.click('#full');
+  assert.equal(await page.inputValue('#url'), 'https://github.com/user/project');
+  await page.close();
+});
+
+test('full-link button is hidden when nothing was shortened', async () => {
+  const page = await openPopup('https://github.com/user/project');
+  assert.equal(await page.isHidden('#full'), true);
   await page.close();
 });
 
 test('settings persist across openings (size saved from previous test, margin, logo)', async () => {
   let page = await openPopup('https://github.com/user/project');
-  assert.equal(await page.inputValue('#size'), '777');
+  assert.equal(await page.getAttribute('[data-size="512"]', 'aria-checked'), 'true');
   await page.fill('#margin', '2');
   await page.dispatchEvent('#margin', 'change');
   await page.check('#logo');
@@ -100,8 +122,7 @@ test('settings persist across openings (size saved from previous test, margin, l
 
 test('logo on: PNG and SVG downloads still decode', async () => {
   const page = await openPopup('https://github.com/username/project-name');
-  await page.fill('#size', '1024');
-  await page.dispatchEvent('#size', 'change');
+  await page.click('[data-size="1024"]');
 
   const png = await downloadVia(page, '#png');
   assert.equal(decodePng(png.buf).text, 'https://github.com/username/project-name');

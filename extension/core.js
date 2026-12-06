@@ -4,7 +4,22 @@ import { LOGOS } from './logos.js';
 
 // logoSource: 'site' (built-in / favicon) or 'custom' (uploaded in options page).
 export const DEFAULTS = { size: 1024, margin: 4, logo: false, logoSource: 'site' };
-export const LIMITS = { size: [128, 4096], margin: [0, 10] };
+export const LIMITS = { margin: [0, 10] };
+
+// Image sizes offered as choices (px), with what each is good for.
+export const SIZES = [
+  { px: 512, hint: 'للشاشات والسوشال ميديا' },
+  { px: 1024, hint: 'للتصاميم الرقمية' },
+  { px: 2048, hint: 'للطباعة الصغيرة (فلاير)' },
+  { px: 4096, hint: 'للطباعة الكبيرة (بوستر)' },
+];
+
+// Nearest offered size (older versions allowed any number).
+export function snapSize(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return DEFAULTS.size;
+  return SIZES.reduce((best, s) => (Math.abs(s.px - n) < Math.abs(best - n) ? s.px : best), SIZES[0].px);
+}
 
 export function clamp(value, [min, max], fallback) {
   const n = Math.round(Number(value));
